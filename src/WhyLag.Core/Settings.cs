@@ -43,6 +43,8 @@ public sealed class WhyLagSettings
     public bool RouterTraffic { get; set; }
     /// <summary>Reads temperatures from LibreHardwareMonitor or HWiNFO when one of them is running.</summary>
     public bool Temperatures { get; set; } = true;
+    /// <summary>Automatic incidents with the same cause within an hour are shown as one entry.</summary>
+    public bool GroupRepeats { get; set; } = true;
 }
 
 public enum NotifyMode { All, Summary, HotkeyOnly }

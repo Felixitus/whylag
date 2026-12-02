@@ -158,6 +158,8 @@ internal static class ScreenshotMode
         {
             var when = new DateTimeOffset(DateTime.Today.AddDays(-(i / 3))).AddHours(i < 3 ? 8 + i * 2 : hours[i % hours.Length]).AddMinutes(random.Next(59)).AddSeconds(random.Next(59));
             if (when > DateTimeOffset.Now) when = DateTimeOffset.Now.AddMinutes(-20 - i * 7);
+            // Two incidents shortly after one another with the same cause show the grouping.
+            if (i is 4 or 5) when = new DateTimeOffset(DateTime.Today.AddDays(-1).AddHours(19)).AddMinutes(i * 9);
             var node = JsonNode.Parse(json)!;
             var trigger = i % 4 == 0 ? TriggerKind.Hotkey : TriggerKind.Automatic;
             node["id"] = $"{when:yyyyMMdd-HHmmss}-{trigger.ToString().ToLowerInvariant()}";

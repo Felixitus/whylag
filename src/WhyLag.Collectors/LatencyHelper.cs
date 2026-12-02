@@ -180,29 +180,46 @@ public sealed class LatencyHelperSource : IMetricSource
 
     public string Name => WhyLag.Core.Localization.Loc.T("source.latency");
 
-    public void Start()
-    {
-        var pipeName = $"WhyLag.Latency.{Guid.NewGuid():N}";
-        _ = Task.Run(() => RunAsync(pipeName, _cts.Token));
-    }
+    /// <summary>
+    /// The running helper. Changing a setting restarts the recorder; the new source connects to the same helper, which
+    /// waits a few seconds for that, instead of asking for administrator approval again.
+    /// </summary>
+    private static Process? s_helper;
+    private static string? s_pipeName;
+    private static readonly Lock s_helperLock = new();
 
-    private async Task RunAsync(string pipeName, CancellationToken ct)
+    public void Start() => _ = Task.Run(() => RunAsync(_cts.Token));
+
+    private async Task RunAsync(CancellationToken ct)
     {
-        try
+        string pipeName;
+        lock (s_helperLock)
         {
-            using var identity = WindowsIdentity.GetCurrent();
-            _helper = Process.Start(new ProcessStartInfo(Environment.ProcessPath!)
+            if (s_helper is { HasExited: false } running && s_pipeName is { } name)
             {
-                ArgumentList = { LatencyHelperHost.Argument, pipeName, identity.User!.Value, Environment.ProcessId.ToString() },
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-            });
-        }
-        catch (Win32Exception)
-        {
-            _error = T("err.helper.declined");
-            return;
+                (_helper, pipeName) = (running, name);
+            }
+            else
+            {
+                pipeName = $"WhyLag.Latency.{Guid.NewGuid():N}";
+                try
+                {
+                    using var identity = WindowsIdentity.GetCurrent();
+                    _helper = Process.Start(new ProcessStartInfo(Environment.ProcessPath!)
+                    {
+                        ArgumentList = { LatencyHelperHost.Argument, pipeName, identity.User!.Value, Environment.ProcessId.ToString() },
+                        UseShellExecute = true,
+                        Verb = "runas",
+                        WindowStyle = ProcessWindowStyle.Hidden,
+                    });
+                }
+                catch (Win32Exception)
+                {
+                    _error = T("err.helper.declined");
+                    return;
+                }
+                (s_helper, s_pipeName) = (_helper, pipeName);
+            }
         }
 
         while (!ct.IsCancellationRequested)

@@ -609,3 +609,94 @@ public class StorageSizeTests
         Assert.Single(store.LoadSummaries());
     }
 }
+
+public class TopFeatureTests
+{
+    private static Incident Sample(string id, string? note = null, bool? confirmed = null) => new()
+    {
+        Id = id,
+        TriggeredAt = TestData.Start,
+        Note = note,
+        Findings = [new Finding { Id = "F1", RuleId = "net.remote", Title = "Delay; behind \"router\"", Category = FindingCategory.Network, Confidence = 0.85, Confirmed = confirmed }],
+    };
+
+    [Fact]
+    public void Csv_has_one_line_per_incident_and_quotes_what_needs_it()
+    {
+        var csv = IncidentCsv.Build([Sample("a", "line one\nline two"), Sample("b")], new HashSet<string> { "b" }, ";");
+        var lines = csv.TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(3, lines.Length);
+        Assert.StartsWith("id;time;", lines[0]);
+        Assert.Contains("\"Delay; behind \"\"router\"\"\"", lines[1]);
+        Assert.Contains(";85;", lines[1]);
+        Assert.EndsWith("line one line two", lines[1]);
+        Assert.EndsWith(";yes;", lines[2]);
+    }
+
+    [Theory]
+    [InlineData("=HYPERLINK(\"x\")")]
+    [InlineData("+cmd")]
+    [InlineData("-2+3")]
+    [InlineData("@SUM(A1)")]
+    public void Csv_never_hands_a_formula_to_the_spreadsheet(string note) =>
+        Assert.DoesNotContain("," + note, IncidentCsv.Build([Sample("a", note)], new HashSet<string>(), ","));
+
+    [Fact]
+    public void Csv_shows_the_answer_and_no_account_names()
+    {
+        var csv = IncidentCsv.Build([Sample("a", @"C:\Users\Jo\game.exe", confirmed: true)], new HashSet<string>());
+        Assert.Contains("cause", csv);
+        Assert.DoesNotContain(@"\Jo\", csv);
+    }
+
+    [Fact]
+    public void A_second_capture_in_the_same_second_gets_its_own_id()
+    {
+        var store = new IncidentStore(Directory.CreateTempSubdirectory("whylag-test").FullName);
+        using var recorder = new Recorder(new WhyLagSettings { AutoDetect = false }, [], [], new MachineInfo(), store);
+        var at = TestData.Start;
+        var first = recorder.Capture(TriggerKind.Hotkey, at: at);
+        var second = recorder.Capture(TriggerKind.Hotkey, at: at);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(2, store.ListIds().Count);
+        Assert.Equal(second.Id, store.ListIds()[0]); // the newer one sorts first
+    }
+
+    private static Tick Power(int second, double saver = 0, double efficiency = 0, double? battery = null, double perf = 100)
+    {
+        var t = new Tick { Timestamp = TestData.Start.AddSeconds(second) };
+        t.Set(MetricKeys.PowerSaver, saver);
+        t.Set(MetricKeys.PowerEfficiency, efficiency);
+        if (battery is { } b) t.Set(MetricKeys.PowerOnBattery, b);
+        t.Set(MetricKeys.CpuPerformance, perf);
+        return t;
+    }
+
+    private static Finding? PowerFinding(Func<int, Tick> make)
+    {
+        var ticks = Enumerable.Range(0, 60).Select(make).ToList();
+        var ctx = new WhyLag.Core.Rules.IncidentContext(ticks, [], TestData.Start.AddSeconds(50), TriggerKind.Hotkey);
+        return new WhyLag.Core.Rules.PowerSavingRule().Evaluate(ctx);
+    }
+
+    [Fact]
+    public void Energy_saver_is_found() => Assert.Equal("power.saving", PowerFinding(s => Power(s, saver: 1))?.RuleId);
+
+    [Fact]
+    public void Power_mode_best_efficiency_is_found_and_slow_cpu_raises_confidence()
+    {
+        var finding = PowerFinding(s => Power(s, efficiency: 1, perf: 60))!;
+        Assert.Equal(0.6, finding.Confidence);
+        Assert.Contains(finding.Evidence, e => e.Unit == "%");
+    }
+
+    [Fact]
+    public void Battery_alone_counts_only_when_the_cpu_ran_slower()
+    {
+        Assert.Null(PowerFinding(s => Power(s, battery: 1)));
+        Assert.NotNull(PowerFinding(s => Power(s, battery: 1, perf: 55)));
+    }
+
+    [Fact]
+    public void Normal_power_finds_nothing() => Assert.Null(PowerFinding(s => Power(s, battery: 0)));
+}

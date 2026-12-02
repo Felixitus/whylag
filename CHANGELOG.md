@@ -2,6 +2,27 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · [Semantic Versioning](https://semver.org/)
 
+## [Unreleased]
+
+### Added
+
+- WhyLag notices energy saving: energy saver, the power mode "best power efficiency", the power saver plan, and a
+  laptop on battery with a slowed-down processor. A new finding says so and how to change it.
+- Automatic incidents with the same cause within an hour are shown as one entry ("×5"), also when other causes come
+  in between. A search shows all of them; deleting the entry deletes the whole group; can be turned off in the list.
+- *Export all incidents as CSV* in Settings → Data, for spreadsheets. Uses the list separator of the PC and never
+  hands a formula to the spreadsheet.
+- The hotkey field records the pressed keys instead of taking typed text.
+
+### Fixed
+
+- A hotkey with a digit (for example Ctrl+Alt+1) was registered as a different key and never fired.
+- With the driver latency helper on, changing a setting that restarts the recording asked for administrator
+  approval again; the running helper is now reused.
+- A ping target whose name has only an IPv6 address was never pinged.
+- Two incidents captured in the same second replaced each other.
+- When two notifications came close together, a click could open the wrong incident; it now opens the window.
+
 ## [0.1.7] - 2026-11-22
 
 ### Fixed

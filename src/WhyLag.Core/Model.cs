@@ -38,6 +38,9 @@ public static class MetricKeys
     public const string TempGpu = "temp.gpu";
     public const string RouterDownMbps = "router.down.mbps"; // whole household's internet traffic (UPnP)
     public const string RouterUpMbps = "router.up.mbps";
+    public const string PowerOnBattery = "power.battery";    // 1 while a laptop runs on battery
+    public const string PowerSaver = "power.saver";          // 1 while Windows' energy/battery saver is on
+    public const string PowerEfficiency = "power.efficiency"; // 1 with power mode "best power efficiency" or the power saver plan
 
     public static string Unit(string key) => key switch
     {

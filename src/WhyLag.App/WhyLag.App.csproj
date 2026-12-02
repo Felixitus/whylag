@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="WhyLag.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WhyLag.Core\WhyLag.Core.csproj" />
     <ProjectReference Include="..\WhyLag.Collectors\WhyLag.Collectors.csproj" />
     <ProjectReference Include="..\WhyLag.AI\WhyLag.AI.csproj" />

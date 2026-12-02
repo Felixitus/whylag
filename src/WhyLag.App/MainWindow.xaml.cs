@@ -18,6 +18,16 @@ public sealed record IncidentListItem(string Id, string Time, string Trigger, st
 {
     public Visibility PinVisibility => Pinned ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>Further incidents shown under this entry (see <see cref="IncidentGrouping"/>).</summary>
+    public IReadOnlyList<string> Members { get; init; } = [];
+
+    /// <summary>Shown under another entry with the same cause.</summary>
+    public bool Hidden { get; init; }
+
+    public string RepeatText => $"×{Members.Count + 1}";
+    public string RepeatTip => T("ui.repeats.tip", Members.Count + 1);
+    public Visibility RepeatVisibility => Members.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>What screen readers announce for the entry.</summary>
     public override string ToString() => $"{Time} · {CategoryText} · {Headline}";
 }
@@ -126,6 +136,7 @@ public partial class MainWindow : Window
         CategoryFilter.ItemsSource = categories;
         CategoryFilter.SelectedValue = "";
         PreviewKeyDown += Window_PreviewKeyDown;
+        GroupToggle.IsChecked = Host.Settings.GroupRepeats;
 
         LoadList();
         RefreshStatus();
@@ -230,8 +241,35 @@ public partial class MainWindow : Window
         RefreshToday();
     }
 
+    /// <summary>Applies or removes the grouping of repeated incidents, keeping the selection.</summary>
+    private void Regroup()
+    {
+        var grouped = IncidentGrouping.Apply(_items.ToList(), Host.Settings.GroupRepeats);
+        if (grouped.Select(i => (i.Id, i.Hidden, i.Members.Count)).SequenceEqual(_items.Select(i => (i.Id, i.Hidden, i.Members.Count)))) return;
+        var selected = (IncidentList.SelectedItem as IncidentListItem)?.Id;
+        _replacing = true;
+        _items.Clear();
+        foreach (var item in grouped) _items.Add(item);
+        if (selected is not null)
+            IncidentList.SelectedItem = _items.FirstOrDefault(i => i.Id == selected && !i.Hidden) ?? _items.FirstOrDefault(i => i.Members.Contains(selected));
+        _replacing = false;
+    }
+
+    private void GroupToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || GroupToggle.IsChecked == Host.Settings.GroupRepeats) return;
+        Host.UpdateSettings(s => s.GroupRepeats = GroupToggle.IsChecked == true);
+        UpdateCount();
+    }
+
+    /// <summary>The selected entries and, while grouping is on, the incidents shown under them.</summary>
+    private static List<string> WithMembers(IEnumerable<IncidentListItem> items) =>
+        items.SelectMany(i => i.Members.Prepend(i.Id)).Distinct().ToList();
+
     private void UpdateCount()
     {
+        Regroup();
+        _view.Refresh();
         IncidentCount.Text = _items.Count.ToString(Culture);
         NoIncidents.Text = T("ui.noincidents");
         NoIncidents.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -272,6 +310,8 @@ public partial class MainWindow : Window
     {
         var text = TableSearch.Text.Trim();
         var category = CategoryFilter.SelectedValue as string ?? "";
+        // A search or a category shows every incident, also those grouped under another one.
+        if (item.Hidden && text.Length == 0 && category == "") return false;
         return (category == "" || item.Category?.ToString() == category)
                && (text.Length == 0 || item.Headline.Contains(text, StringComparison.CurrentCultureIgnoreCase)
                                     || item.App.Contains(text, StringComparison.CurrentCultureIgnoreCase));
@@ -422,11 +462,12 @@ public partial class MainWindow : Window
     {
         var selected = IncidentList.SelectedItems.OfType<IncidentListItem>().ToList();
         if (selected.Count == 0) return;
-        if (MessageBox.Show(this, T("ui.table.deleteconfirm", selected.Count), "WhyLag", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        foreach (var item in selected)
+        var ids = WithMembers(selected);
+        if (MessageBox.Show(this, T("ui.table.deleteconfirm", ids.Count), "WhyLag", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        foreach (var id in ids)
         {
-            Host.Store.Delete(item.Id);
-            _items.Remove(item);
+            Host.Store.Delete(id);
+            if (_items.FirstOrDefault(i => i.Id == id) is { } item) _items.Remove(item);
         }
         UpdateCount();
         if (!_view.IsEmpty) IncidentList.SelectedIndex = 0;
@@ -565,7 +606,8 @@ public partial class MainWindow : Window
         var fg = incident.Ticks.LastOrDefault(t => t.ForegroundProcess is not null)?.ForegroundProcess;
         ReportSubtitle.Text = ReportBuilder.TriggerText(incident)
                               + (fg is null ? "" : " · " + T("ui.infront", fg))
-                              + " · " + T("ui.recorded", incident.Ticks.Count, incident.Findings.Count);
+                              + " · " + T("ui.recorded", incident.Ticks.Count, incident.Findings.Count)
+                              + (_items.FirstOrDefault(i => i.Id == incident.Id) is { Members.Count: > 0 } group ? " · " + T("ui.repeats.tip", group.Members.Count + 1) : "");
 
         Kpis.ItemsSource = BuildKpis(incident);
         Chart.Incident = incident;
@@ -608,7 +650,7 @@ public partial class MainWindow : Window
         _items[index] = ToItem(incident, _items[index].Pinned);
         if (selected) IncidentList.SelectedItem = _items[index];
         _replacing = false;
-        RefreshToday();
+        UpdateCount(); // the shown cause may have changed, and with it the grouping
     }
 
     private void ShowRest(Incident incident)
@@ -913,6 +955,7 @@ public partial class MainWindow : Window
         _items[index] = _items[index] with { Pinned = pinned };
         if (selected) IncidentList.SelectedItem = _items[index];
         _replacing = false;
+        UpdateCount(); // a kept incident is never grouped under another one
     }
 
     private bool _replacing;
@@ -920,9 +963,13 @@ public partial class MainWindow : Window
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (_current is null || IncidentList.SelectedItem is not IncidentListItem item) return;
-        if (MessageBox.Show(this, T("ui.delete.confirm"), "WhyLag", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        Host.Store.Delete(item.Id);
-        _items.Remove(item);
+        var ids = WithMembers([item]);
+        if (MessageBox.Show(this, ids.Count == 1 ? T("ui.delete.confirm") : T("ui.table.deleteconfirm", ids.Count), "WhyLag", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        foreach (var id in ids)
+        {
+            Host.Store.Delete(id);
+            if (_items.FirstOrDefault(i => i.Id == id) is { } entry) _items.Remove(entry);
+        }
         UpdateCount();
         if (!_view.IsEmpty) IncidentList.SelectedIndex = 0;
         else ShowNoReport();

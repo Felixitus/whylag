@@ -74,6 +74,44 @@ public sealed class CpuThrottlingRule : IRule
     }
 }
 
+/// <summary>
+/// Energy saver, the power mode "best power efficiency" or the power saver plan while the problem happened. Windows
+/// then lowers the processor's speed and limits background work; games stutter, especially on laptops.
+/// </summary>
+public sealed class PowerSavingRule : IRule
+{
+    public string Id => "power.saving";
+
+    public Finding? Evaluate(IncidentContext ctx)
+    {
+        var seconds = Math.Max(2, ctx.Focus.Count / 2);
+        var saver = ctx.CountWhere(MetricKeys.PowerSaver, v => v >= 1);
+        var efficiency = ctx.CountWhere(MetricKeys.PowerEfficiency, v => v >= 1);
+        var battery = ctx.CountWhere(MetricKeys.PowerOnBattery, v => v >= 1);
+        var speed = IncidentContext.Series(ctx.Focus, MetricKeys.CpuPerformance);
+        var slow = speed.Count > 0 && Stats.Median(speed) < 80;
+        // On battery alone is normal for a laptop; it only counts when the processor really ran slower.
+        if (saver < seconds && efficiency < seconds && !(battery >= seconds && slow)) return null;
+
+        var evidence = new List<Evidence>();
+        if (saver >= seconds) evidence.Add(Ev(ctx.FocusStart, T("power.ev.saver", saver)));
+        if (efficiency >= seconds) evidence.Add(Ev(ctx.FocusStart, T("power.ev.efficiency", efficiency)));
+        if (battery >= seconds) evidence.Add(Ev(ctx.FocusStart, T("power.ev.battery", battery)));
+        if (speed.Count > 0) evidence.Add(Ev(ctx.FocusStart, T("power.ev.speed", N(Stats.Median(speed))), Stats.Median(speed), "%"));
+
+        return new Finding
+        {
+            RuleId = Id,
+            Category = FindingCategory.System,
+            Title = T(saver >= seconds || efficiency >= seconds ? "power.title" : "power.title.battery"),
+            Summary = T("power.summary"),
+            Confidence = slow ? 0.6 : 0.4,
+            Evidence = evidence,
+            Checks = [T("power.check.mode"), T("power.check.charger")],
+        };
+    }
+}
+
 public sealed class DiskSaturationRule : IRule
 {
     public string Id => "disk.saturation";

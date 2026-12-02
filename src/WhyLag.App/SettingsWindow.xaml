@@ -61,7 +61,8 @@
                             </local:SettingRow>
                             <Border Style="{StaticResource Divider}"/>
                             <local:SettingRow Title="{local:Tr set.hotkey}" Description="{local:Tr set.hotkey.tip}">
-                                <TextBox x:Name="Hotkey" Width="240" AutomationProperties.Name="{local:Tr set.hotkey}"/>
+                                <TextBox x:Name="Hotkey" Width="240" AutomationProperties.Name="{local:Tr set.hotkey}" PreviewKeyDown="Hotkey_PreviewKeyDown"
+                                         IsUndoEnabled="False" InputMethod.IsInputMethodEnabled="False"/>
                             </local:SettingRow>
                             <Border Style="{StaticResource Divider}"/>
                             <local:SettingRow Title="{local:Tr set.autostart}">
@@ -228,6 +229,7 @@
                             <WrapPanel Margin="0,10,0,0">
                                 <Button Content="{local:Tr ui.openfolder}" Click="OpenFolder_Click" Margin="0,0,8,4"/>
                                 <Button Content="{local:Tr set.data.bugreport}" Click="BugReport_Click" Margin="0,0,8,4"/>
+                                <Button Content="{local:Tr set.data.csv}" Click="ExportCsv_Click" Margin="0,0,8,4"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>

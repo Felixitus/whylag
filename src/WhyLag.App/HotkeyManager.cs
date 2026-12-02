@@ -9,7 +9,7 @@ internal sealed class HotkeyManager : IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const int HotkeyId = 0x574C; // "WL"
-    private const uint ModAlt = 0x1, ModControl = 0x2, ModShift = 0x4, ModWin = 0x8, ModNoRepeat = 0x4000;
+    private const uint ModNoRepeat = 0x4000;
 
     private readonly HwndSource _source;
     private bool _registered;
@@ -31,25 +31,7 @@ internal sealed class HotkeyManager : IDisposable
         return _registered ? null : Core.Localization.Loc.T("err.hotkey.busy", gesture);
     }
 
-    internal static bool TryParse(string gesture, out uint modifiers, out Key key)
-    {
-        modifiers = 0;
-        key = Key.None;
-        foreach (var part in gesture.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            switch (part.ToLowerInvariant())
-            {
-                case "ctrl" or "control" or "strg": modifiers |= ModControl; break;
-                case "alt": modifiers |= ModAlt; break;
-                case "shift": modifiers |= ModShift; break;
-                case "win": modifiers |= ModWin; break;
-                default:
-                    if (!Enum.TryParse(part, ignoreCase: true, out key)) return false;
-                    break;
-            }
-        }
-        return key != Key.None && modifiers != 0;
-    }
+    internal static bool TryParse(string gesture, out uint modifiers, out Key key) => HotkeyGesture.TryParse(gesture, out modifiers, out key);
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {

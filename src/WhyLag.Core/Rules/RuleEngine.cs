@@ -44,6 +44,7 @@ public static class RuleEngine
     [
         new CpuSaturationRule(),
         new CpuThrottlingRule(),
+        new PowerSavingRule(),
         new DiskSaturationRule(),
         new MemoryPressureRule(),
         new GpuSaturationRule(),

@@ -281,6 +281,39 @@ public partial class SettingsWindow : Window
         DialogResult = true;
     }
 
+    /// <summary>The hotkey field records the keys that are pressed instead of taking typed text.</summary>
+    private void Hotkey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+        if (key is System.Windows.Input.Key.Tab or System.Windows.Input.Key.Escape or System.Windows.Input.Key.Enter) return; // dialog keys keep working
+        e.Handled = true;
+        if (HotkeyGesture.Format(System.Windows.Input.Keyboard.Modifiers, key) is { } gesture)
+        {
+            Hotkey.Text = gesture;
+            Hotkey.CaretIndex = gesture.Length;
+        }
+    }
+
+    /// <summary>All incidents as a table for a spreadsheet: one line each, with the cause WhyLag shows.</summary>
+    private void ExportCsv_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"whylag-incidents-{DateTime.Now:yyyyMMdd}.csv", Filter = "CSV|*.csv" };
+        if (dialog.ShowDialog(this) != true) return;
+        var store = App.Current.Store;
+        var incidents = store.LoadSummaries();
+        try
+        {
+            // UTF-8 with BOM and the list separator of this PC, so a spreadsheet opens it with umlauts and columns intact.
+            File.WriteAllText(dialog.FileName, IncidentCsv.Build(incidents, store.Pinned(), System.Globalization.CultureInfo.CurrentCulture.TextInfo.ListSeparator),
+                new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            MessageBox.Show(this, T("set.data.csv.done", incidents.Count, dialog.FileName), "WhyLag");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, T("ui.savefailed", ex.Message), "WhyLag", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(AppPaths.Root);

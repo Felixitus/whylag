@@ -12,6 +12,7 @@ public static class DefaultSources
             new PerformanceSource(),
             new ForegroundSource(), // before PresentMon: it uses the foreground program to pick the app
             new WifiSource(),
+            new PowerSource(),
         };
         if (settings.FrameTimesEnabled) metrics.Add(new PresentMonSource(sessionName: traceSession));
         if (settings.PingEnabled) metrics.Add(new PingSource(settings.PingTarget));

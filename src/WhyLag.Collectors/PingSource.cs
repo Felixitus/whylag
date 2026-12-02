@@ -64,7 +64,10 @@ public sealed class PingSource(string? target) : IMetricSource
         try
         {
             var addresses = await Dns.GetHostAddressesAsync(target, ct).ConfigureAwait(false);
-            _targetAddress = addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? _targetAddress;
+            // IPv4 first (it is what most lines route best), IPv6 when the name has no IPv4 address.
+            _targetAddress = addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork)
+                             ?? addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetworkV6)
+                             ?? _targetAddress;
         }
         catch (SocketException)
         {

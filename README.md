@@ -33,6 +33,8 @@ minutes in memory, so the moment can still be analysed afterwards.
 - **Did my change help?** Set a marker ("graphics driver updated") and compare the week before and after.
 - **Your answer counts**: mark a finding as the cause or not the cause; patterns follow.
 - **Share**: full report, a short summary for chats, or an image.
+- **Energy saving**: notices energy saver, the power mode and a slowed-down laptop on battery.
+- **Calm list**: twenty identical automatic incidents in an evening become one entry; everything exports as CSV.
 - **Incident list** by day with search, category filter and bulk delete; each report lists the recorded Windows events
   and keeps your own note.
 - **Driver latency (optional)**: a small elevated helper names drivers that block the CPU (audio crackles, input lag).

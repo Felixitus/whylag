@@ -263,6 +263,8 @@
                                 </Grid>
                                 <ComboBox x:Name="CategoryFilter" Margin="0,8,0,0" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="TableFilter_Changed"
                                           AutomationProperties.Name="{local:Tr ui.table.col.category}"/>
+                                <CheckBox x:Name="GroupToggle" Content="{local:Tr ui.group}" ToolTip="{local:Tr ui.group.tip}" Margin="2,8,0,0" FontSize="12"
+                                          Checked="GroupToggle_Changed" Unchecked="GroupToggle_Changed"/>
                             </StackPanel>
 
                             <Border x:Name="SelectionBar" DockPanel.Dock="Bottom" Padding="16,8" Visibility="Collapsed"
@@ -300,6 +302,10 @@
                                                                    Typography.NumeralAlignment="Tabular" Margin="8,0,0,0"/>
                                                         <TextBlock DockPanel.Dock="Right" Text="&#xE840;" Style="{StaticResource Icon}" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Visibility="{Binding PinVisibility}"/>
+                                                        <Border DockPanel.Dock="Right" CornerRadius="4" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}" Visibility="{Binding RepeatVisibility}" ToolTip="{Binding RepeatTip}">
+                                                            <TextBlock Text="{Binding RepeatText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </Border>
                                                         <TextBlock Text="{Binding Detail}" Style="{StaticResource Overline}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/>
                                                     </DockPanel>
                                                 </StackPanel>

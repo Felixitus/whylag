@@ -165,3 +165,17 @@ public class VerifiedFileTests
         File.Delete(copy);
     }
 }
+
+public class PowerSourceTests
+{
+    [Fact]
+    public void Power_state_is_read_on_this_pc()
+    {
+        using var source = new PowerSource();
+        source.Start();
+        var tick = new WhyLag.Core.Tick { Timestamp = DateTimeOffset.Now };
+        source.Collect(tick);
+        Assert.InRange(tick.Get(WhyLag.Core.MetricKeys.PowerSaver)!.Value, 0, 1);
+        Assert.InRange(tick.Get(WhyLag.Core.MetricKeys.PowerEfficiency)!.Value, 0, 1);
+    }
+}

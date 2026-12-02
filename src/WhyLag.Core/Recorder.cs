@@ -222,9 +222,15 @@ public sealed class Recorder : IDisposable
 
             var longTerm = _longTerm.Last(TimeSpan.FromHours(6));
             var ctx = new IncidentContext(ticks, events, triggeredAt, trigger) { LongTerm = longTerm };
+            var local = triggeredAt.ToLocalTime();
+            var kind = trigger.ToString().ToLowerInvariant();
+            var id = $"{local:yyyyMMdd-HHmmss}-{kind}";
+            // A second capture in the same second (hotkey pressed twice) gets milliseconds instead of replacing the
+            // first; such an id still sorts after the first one.
+            if (_store is not null && File.Exists(_store.PathFor(id))) id = $"{local:yyyyMMdd-HHmmssfff}-{kind}";
             var incident = new Incident
             {
-                Id = $"{triggeredAt.ToLocalTime():yyyyMMdd-HHmmss}-{trigger.ToString().ToLowerInvariant()}",
+                Id = id,
                 TriggeredAt = triggeredAt,
                 Trigger = trigger,
                 TriggerDetail = detail,

@@ -6,6 +6,7 @@
 - Top processes by CPU, I/O, GPU and memory (**names only**)
 - Name of the program in front, its frame times (PresentMon, input tracking off)
 - Seconds since the last keyboard or mouse input (only this number), to ignore network spikes while nobody is there
+- Whether the PC runs on battery and whether energy saving is on (no battery level, no device data)
 - Ping times to router and one internet address; Wi-Fi signal, link speed, "access point changed"
 - Windows events: warnings/errors from System and Application, Wi-Fi and Windows Update events
 - Optional helper: longest DPC/ISR time per driver file name

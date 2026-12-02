@@ -13,9 +13,12 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ToolStripMenuItem _pauseItem;
     private Action? _balloonClick;
+    private readonly Action _open;
+    private DateTime _lastNotify;
 
     public TrayIcon(Action open, Action capture, Action<bool> pause, Action<bool> snooze, Action<bool> overlay, bool overlayOn, Action settings, Action exit)
     {
+        _open = open;
         Forms.ToolStripMenuItem? overlayItem = null;
         overlayItem = new Forms.ToolStripMenuItem(T("tray.overlay"), null, (_, _) =>
         {
@@ -63,7 +66,10 @@ internal sealed class TrayIcon : IDisposable
 
     public void Notify(string title, string text, Action? onClick = null)
     {
-        _balloonClick = onClick;
+        // Windows reports a click without saying on which notification. When two arrive close together, a click opens
+        // the window instead of perhaps the wrong incident.
+        _balloonClick = DateTime.UtcNow - _lastNotify < TimeSpan.FromSeconds(10) ? _open : onClick;
+        _lastNotify = DateTime.UtcNow;
         _icon.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.None);
     }
 

@@ -63,7 +63,8 @@ public static class SessionBaseline
 
 /// <summary>
 /// Detects gaming sessions from ticks: the program in front fills the screen and presents frames continuously.
-/// A session starts after one minute and ends after 90 seconds without that program in front.
+/// A session starts after one minute and ends after 90 seconds without that program in front. Thread-safe: ticks
+/// come from the recording loop, incidents from the capture running beside it.
 /// </summary>
 public sealed class SessionTracker
 {
@@ -79,12 +80,24 @@ public sealed class SessionTracker
     private readonly List<double> _ping = new();
     private RingBuffer<double> _medians = new(120);
     private int _hitches;
-    private readonly List<Incident> _incidents = new();
+    /// <summary>Id and cause of each incident of the session; the incidents themselves hold minutes of measurements.</summary>
+    private readonly List<(string Id, Finding? Cause)> _incidents = new();
+    private readonly Lock _lock = new();
 
-    public string? CurrentApp => _app is not null && _lastSeen - _start >= StartAfter ? _app : null;
+    public string? CurrentApp
+    {
+        get { lock (_lock) return Current; }
+    }
+
+    private string? Current => _app is not null && _lastSeen - _start >= StartAfter ? _app : null;
 
     /// <summary>Feeds one tick; returns a finished session (at least five minutes long) when one just ended.</summary>
     public GameSession? Feed(Tick tick)
+    {
+        lock (_lock) return FeedLocked(tick);
+    }
+
+    private GameSession? FeedLocked(Tick tick)
     {
         var playing = tick.ForegroundFullscreen == true && tick.FrameApp is { } app && tick.ForegroundProcess is { } fg
                       && app.Equals(fg, StringComparison.OrdinalIgnoreCase) && !GamePrograms.IsNonGame(app) && tick.Get(MetricKeys.FramesFps) >= 20;
@@ -107,7 +120,11 @@ public sealed class SessionTracker
 
     public void NoteIncident(Incident incident)
     {
-        if (CurrentApp is not null) _incidents.Add(incident);
+        var cause = incident.Findings.FirstOrDefault(f => f.Category != FindingCategory.Frames) ?? incident.Findings.FirstOrDefault();
+        lock (_lock)
+        {
+            if (Current is not null) _incidents.Add((incident.Id, cause));
+        }
     }
 
     private void Begin(Tick tick)
@@ -159,7 +176,7 @@ public sealed class SessionTracker
             AveragePing = _ping.Count == 0 ? null : Math.Round(_ping.Average(), 1),
             IncidentIds = _incidents.Select(i => i.Id).ToList(),
             Causes = _incidents
-                .Select(i => i.Findings.FirstOrDefault(f => f.Category != FindingCategory.Frames) ?? i.Findings.FirstOrDefault())
+                .Select(i => i.Cause)
                 .OfType<Finding>()
                 .GroupBy(f => f.Title)
                 .Select(g => new SessionCause(g.Key, g.First().Category, g.Count()))
@@ -181,7 +198,10 @@ public sealed class SessionStore(string? directory = null)
     {
         System.IO.Directory.CreateDirectory(Directory);
         var name = string.Concat(session.Id.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
-        File.WriteAllText(Path.Combine(Directory, $"{name}.json"), JsonSerializer.Serialize(session, Json.Options));
+        // Written next to it first, so a crash while saving never leaves half a file.
+        var path = Path.Combine(Directory, $"{name}.json");
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(session, Json.Options));
+        File.Move(path + ".tmp", path, overwrite: true);
         foreach (var old in System.IO.Directory.GetFiles(Directory, "*.json").OrderDescending(StringComparer.Ordinal).Skip(MaxSessions)) File.Delete(old);
     }
 

@@ -295,22 +295,34 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>All incidents as a table for a spreadsheet: one line each, with the cause WhyLag shows.</summary>
-    private void ExportCsv_Click(object sender, RoutedEventArgs e)
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"whylag-incidents-{DateTime.Now:yyyyMMdd}.csv", Filter = "CSV|*.csv" };
         if (dialog.ShowDialog(this) != true) return;
         var store = App.Current.Store;
-        var incidents = store.LoadSummaries();
+        var path = dialog.FileName;
+        var separator = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ListSeparator;
+        var button = (System.Windows.Controls.Button)sender;
+        button.IsEnabled = false;
         try
         {
-            // UTF-8 with BOM and the list separator of this PC, so a spreadsheet opens it with umlauts and columns intact.
-            File.WriteAllText(dialog.FileName, IncidentCsv.Build(incidents, store.Pinned(), System.Globalization.CultureInfo.CurrentCulture.TextInfo.ListSeparator),
-                new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            MessageBox.Show(this, T("set.data.csv.done", incidents.Count, dialog.FileName), "WhyLag");
+            // Hundreds of files are read in the background so the window stays responsive. UTF-8 with BOM and the list
+            // separator of this PC, so a spreadsheet opens it with umlauts and columns intact.
+            var count = await Task.Run(() =>
+            {
+                var incidents = store.LoadSummaries();
+                File.WriteAllText(path, IncidentCsv.Build(incidents, store.Pinned(), separator), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                return incidents.Count;
+            });
+            if (IsLoaded) MessageBox.Show(this, T("set.data.csv.done", count, path), "WhyLag");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, T("ui.savefailed", ex.Message), "WhyLag", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (IsLoaded) MessageBox.Show(this, T("ui.savefailed", ex.Message), "WhyLag", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 

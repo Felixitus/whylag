@@ -85,18 +85,28 @@ public sealed class OllamaClient
         };
 
         var response = await Send(() => _http.PostAsJsonAsync(new Uri(Endpoint, "api/chat"), body, ct)).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
+        try
         {
-            var error = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            // Older models reject the "think" flag; retry once without it.
-            if (error.Contains("think", StringComparison.OrdinalIgnoreCase) && body.Remove("think"))
-                response = await Send(() => _http.PostAsJsonAsync(new Uri(Endpoint, "api/chat"), body, ct)).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                throw new OllamaException($"Ollama returned {(int)response.StatusCode}: {Trim(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false))}");
-        }
+            {
+                var error = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                // Older models reject the "think" flag; retry once without it.
+                if (error.Contains("think", StringComparison.OrdinalIgnoreCase) && body.Remove("think"))
+                {
+                    response.Dispose();
+                    response = await Send(() => _http.PostAsJsonAsync(new Uri(Endpoint, "api/chat"), body, ct)).ConfigureAwait(false);
+                }
+                if (!response.IsSuccessStatusCode)
+                    throw new OllamaException($"Ollama returned {(int)response.StatusCode}: {Trim(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false))}");
+            }
 
-        var json = await response.Content.ReadFromJsonAsync<JsonObject>(ct).ConfigureAwait(false);
-        return json?["message"]?["content"]?.GetValue<string>() ?? throw new OllamaException("Ollama returned no message content.");
+            var json = await response.Content.ReadFromJsonAsync<JsonObject>(ct).ConfigureAwait(false);
+            return json?["message"]?["content"]?.GetValue<string>() ?? throw new OllamaException("Ollama returned no message content.");
+        }
+        finally
+        {
+            response.Dispose();
+        }
     }
 
     /// <summary>Downloads a model. Only call this after the user confirmed the download size.</summary>

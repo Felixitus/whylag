@@ -299,7 +299,7 @@ public partial class MainWindow : Window
             : delta == 0 ? T("ui.today.trend.same") : T(delta < 0 ? "ui.today.trend.less" : "ui.today.trend.more", Math.Abs(delta));
         TodayTrend.Visibility = TodayTrend.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         TodayText.Text = top is not null ? $"{top.Key} ({top.Count()}×)" : T("ui.today.none");
-        RecentList.ItemsSource = _items.Take(5).ToList();
+        RecentList.ItemsSource = _items.Where(i => !i.Hidden).Take(5).ToList();
         RecentCard.Visibility = RecentHeader.Visibility = _items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         NoisyHint.Visibility = Host.Settings is { AutoDetect: true, AutoDetectNetwork: true }
                                && today.Count(i => i.Automatic && i.Category == FindingCategory.Network) >= 10
@@ -345,7 +345,13 @@ public partial class MainWindow : Window
             foreach (var i in all) _items.Add(i);
         }
         else _items.Insert(0, item);
-        while (_items.Count > Math.Max(Host.Settings.KeepIncidents, 1)) _items.RemoveAt(_items.Count - 1);
+        // The recorder made room by deleting old incidents, automatic ones first and never kept ones: drop exactly
+        // those, not simply the bottom of the list.
+        if (_items.Count > Math.Max(Host.Settings.KeepIncidents, 1))
+        {
+            var stored = Host.Store.ListIds().ToHashSet(StringComparer.Ordinal);
+            foreach (var gone in _items.Where(i => !stored.Contains(i.Id)).ToList()) _items.Remove(gone);
+        }
         UpdateCount();
         // An automatic incident must not pull the user away from what they are looking at.
         if (incident.Trigger != TriggerKind.Automatic) Select(item.Id);

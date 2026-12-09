@@ -34,6 +34,59 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task Incidents_captured_beside_the_recording_are_counted_without_errors()
+    {
+        // Captures run on another thread than the ticks; sessions end while incidents arrive.
+        var tracker = new SessionTracker();
+        var start = TestData.Start;
+        var sessions = new List<GameSession>();
+        using var stop = new CancellationTokenSource();
+        var noted = 0;
+        var capture = Task.Run(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                tracker.NoteIncident(new Incident
+                {
+                    Id = $"i{noted++}",
+                    Findings = [new Finding { Title = "Router", Category = FindingCategory.Network }],
+                });
+            }
+        });
+        for (var round = 0; round < 20; round++)
+        {
+            var app = round % 2 == 0 ? "game" : "other";
+            for (var i = 0; i < 400; i++)
+                if (tracker.Feed(Frame(start.AddSeconds(round * 400 + i), app)) is { } s) sessions.Add(s);
+        }
+        stop.Cancel();
+        await capture;
+
+        Assert.Equal(19, sessions.Count);
+        Assert.All(sessions, s => Assert.Equal(s.IncidentIds.Count, s.Causes.Sum(c => c.Count)));
+        Assert.Contains(sessions, s => s.Causes.Any(c => c.Title == "Router"));
+    }
+
+    [Fact]
+    public void Session_files_are_replaced_whole()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "whylag-sessions-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new SessionStore(dir);
+            var session = new GameSession { Id = "20261209-200000-game", App = "game", Start = TestData.Start, End = TestData.Start.AddMinutes(30) };
+            store.Save(session);
+            store.Save(session);
+            Assert.Single(Directory.GetFiles(dir));
+            Assert.Equal("game", Assert.Single(store.LoadAll()).App);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Short_or_windowed_play_is_not_a_session()
     {
         var tracker = new SessionTracker();

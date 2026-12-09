@@ -2,6 +2,18 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · [Semantic Versioning](https://semver.org/)
 
+## [Unreleased]
+
+### Fixed
+
+- A gaming session could be lost when an incident was captured at the moment it ended; sessions also kept every
+  incident with all its measurements in memory instead of only its cause.
+- When the list was full, the window removed the bottom entry although WhyLag had deleted an older automatic incident;
+  the deleted one stayed in the list and showed nothing.
+- *Export all incidents as CSV* no longer freezes the settings window while it reads the incidents.
+- "Recent" on the overview no longer shows incidents that the list groups under another one.
+- Session summaries are written safely, so a crash while saving cannot leave a broken file.
+
 ## [0.1.8] - 2026-12-02
 
 ### Added

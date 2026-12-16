@@ -157,6 +157,9 @@ public partial class App : Application
     /// <summary>Raised on the UI thread when a new incident was saved.</summary>
     public event Action<Incident>? IncidentAdded;
 
+    /// <summary>Raised on the UI thread when a problem came back and was counted at a stored incident.</summary>
+    public event Action<Incident>? IncidentRepeated;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -300,6 +303,8 @@ public partial class App : Application
             Recorder = new Recorder(settings, metrics, events, Machine, Store);
             Recorder.Failed += Log;
             Recorder.IncidentCaptured += incident => Dispatcher.BeginInvoke(() => OnIncident(incident));
+            // No notification: the user was already told about this problem a few minutes ago.
+            Recorder.IncidentRepeated += incident => Dispatcher.BeginInvoke(() => { if (!IsExiting) IncidentRepeated?.Invoke(incident); });
             Recorder.SessionEnded += session => Dispatcher.BeginInvoke(() => OnSession(session));
             Recorder.Start();
         }

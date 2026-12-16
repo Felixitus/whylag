@@ -7,7 +7,7 @@ namespace WhyLag.Core;
 public static class IncidentCsv
 {
     private static readonly string[] Header =
-        ["id", "time", "trigger", "program", "cause", "category", "rule", "confidence %", "findings", "answer", "kept", "note"];
+        ["id", "time", "trigger", "repeats", "program", "cause", "category", "rule", "confidence %", "findings", "answer", "kept", "note"];
 
     /// <param name="separator">The list separator of the spreadsheet (";" in many European languages).</param>
     public static string Build(IEnumerable<Incident> incidents, IReadOnlySet<string> pinned, string separator = ",")
@@ -24,6 +24,7 @@ public static class IncidentCsv
                 i.Id,
                 i.TriggeredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                 i.Trigger.ToString(),
+                i.Repeats.Count.ToString(CultureInfo.InvariantCulture),
                 program ?? "",
                 top?.Title ?? "",
                 top?.Category.ToString() ?? "",

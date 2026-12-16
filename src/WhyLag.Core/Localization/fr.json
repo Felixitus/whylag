@@ -518,6 +518,7 @@
   "warn.router": "Aucun routeur avec compteurs de trafic UPnP trouvé. Activez l'UPnP sur le routeur ou désactivez le trafic du routeur dans les paramètres.",
   "temp.title.cpu": "La température du CPU était de {0} °C",
   "temp.title.gpu": "La température du GPU était de {0} °C",
+  "temp.missing": "Aucune température : ni HWiNFO (avec « Shared Memory Support » activé) ni LibreHardwareMonitor ne tourne. Lancez l’un des deux ou désactivez les températures dans les paramètres.",
   "temp.summary": "À cette température, la puce réduit sa fréquence pour se protéger (throttling thermique), ce qui coûte des performances.",
   "temp.ev.cpu": "CPU à {0} °C",
   "temp.ev.gpu": "GPU à {0} °C",

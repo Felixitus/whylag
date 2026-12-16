@@ -26,6 +26,24 @@ public sealed class IncidentContext
     /// <summary>Per-minute memory history of the last hours (may be empty).</summary>
     public IReadOnlyList<MemorySample> LongTerm { get; init; } = [];
     public IReadOnlyList<SystemEvent> Events { get; }
+
+    /// <summary>
+    /// Event log entries (provider and id) that came up again and again in the hours before, also without any lag:
+    /// a program that logs the same error every few minutes. Their appearance at the moment of the lag is chance.
+    /// </summary>
+    public IReadOnlySet<(string Provider, int EventId)> RecurringEvents { get; init; } = new HashSet<(string, int)>();
+
+    /// <summary>At least this many entries, spread over at least this long, make an entry recurring.</summary>
+    public const int RecurringCount = 3;
+    public static readonly TimeSpan RecurringSpread = TimeSpan.FromMinutes(20);
+
+    /// <summary>Entries that recurred before <paramref name="before"/> (see <see cref="RecurringEvents"/>).</summary>
+    public static HashSet<(string Provider, int EventId)> FindRecurring(IEnumerable<SystemEvent> events, DateTimeOffset before) =>
+        events.Where(e => e.Timestamp < before)
+            .GroupBy(e => (e.Provider, e.EventId))
+            .Where(g => g.Count() >= RecurringCount && g.Max(e => e.Timestamp) - g.Min(e => e.Timestamp) >= RecurringSpread)
+            .Select(g => g.Key)
+            .ToHashSet();
     public DateTimeOffset TriggeredAt { get; }
     public TriggerKind Trigger { get; }
     public DateTimeOffset FocusStart { get; }

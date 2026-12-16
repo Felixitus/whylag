@@ -4,7 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · [Semantic Ve
 
 ## [Unreleased]
 
+### Changed
+
+- When a game keeps stuttering for the same reason, WhyLag stores one incident per half hour and counts the others
+  there ("×7") instead of storing each one: the history no longer shrinks to two evenings. The count is also in the
+  CSV export.
+- Driver time on a CPU core is only reported when it is clearly above what the PC did just before: a fast graphics
+  card keeps its driver busy all through a game.
+- An event log error that a program writes every few minutes anyway is no longer reported as happening "at the same
+  time" as the lag.
+- Remote desktops (Remote Desktop, AnyDesk, TeamViewer, RustDesk) and the Claude and ChatGPT desktop apps no longer
+  count as games.
+- With temperatures turned on but neither HWiNFO nor LibreHardwareMonitor running, the live view says so.
+
 ### Fixed
+
+- Grouping in the list compared titles, which contain the measured values ("a frame took 108 ms"), so repeated
+  stutters in the same game were not grouped; it now compares the cause and the program.
 
 - A gaming session could be lost when an incident was captured at the moment it ended; sessions also kept every
   incident with all its measurements in memory instead of only its cause.

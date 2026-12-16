@@ -19,8 +19,12 @@ public sealed class TemperatureSource : IMetricSource
     private DateTime _lastWmi = DateTime.MinValue;
     private DateTime _nextProbe = DateTime.MinValue;
     private (double? Cpu, double? Gpu) _wmiCache;
+    private volatile bool _missing;
 
     public string Name => WhyLag.Core.Localization.Loc.T("source.temperature");
+
+    /// <summary>Turned on but nothing to read from: say so instead of silently recording no temperatures.</summary>
+    public IReadOnlyList<string> Warnings => _missing ? [WhyLag.Core.Localization.Loc.T("temp.missing")] : [];
 
     public void Start()
     {
@@ -30,7 +34,8 @@ public sealed class TemperatureSource : IMetricSource
     {
         if (DateTime.UtcNow < _nextProbe) return;
         var (cpu, gpu) = ReadHwInfo() ?? ReadLibreHardwareMonitor();
-        if (cpu is null && gpu is null) _nextProbe = DateTime.UtcNow + ProbeInterval;
+        _missing = cpu is null && gpu is null;
+        if (_missing) _nextProbe = DateTime.UtcNow + ProbeInterval;
         if (cpu is { } c) tick.Set(MetricKeys.TempCpu, c);
         if (gpu is { } g) tick.Set(MetricKeys.TempGpu, g);
     }

@@ -60,6 +60,21 @@ public class GroupingTests
     }
 
     [Fact]
+    public void Stutters_with_different_values_group_by_cause_and_count_their_repeats()
+    {
+        // "a frame took 108 ms" and "... 104 ms": the same problem in the same game.
+        var result = IncidentGrouping.Apply(
+            [Item("a", 0, headline: "ARK stuttered: 108 ms") with { CauseKey = "frames.stutter|ARK|ARK", Repeats = 2 },
+             Item("b", 30, headline: "ARK stuttered: 104 ms") with { CauseKey = "frames.stutter|ARK|ARK", Repeats = 3 },
+             Item("c", 40, headline: "CS2 stuttered: 104 ms") with { CauseKey = "frames.stutter|cs2|cs2" }],
+            enabled: true);
+        Assert.Equal(["b"], result[0].Members);
+        Assert.Equal(7, result[0].Count); // 1 + 2 repeats, and b with its 3 repeats
+        Assert.False(result[2].Hidden);
+        Assert.Equal(3, IncidentGrouping.Apply([Item("a", 0) with { Repeats = 2 }], enabled: false)[0].Count);
+    }
+
+    [Fact]
     public void Different_causes_hotkey_reports_and_kept_incidents_stay_separate()
     {
         var result = IncidentGrouping.Apply(

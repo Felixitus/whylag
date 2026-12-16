@@ -16,6 +16,11 @@ public sealed class Recorder : IDisposable
     private const double SuspendedGapMs = 30_000;
     private static readonly TimeSpan SavedHistory = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan AutoCaptureDelay = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// A game that stutters every few minutes would fill the history within two evenings. Within this time, the same
+    /// cause in the same program is counted at the incident already stored instead of being stored again.
+    /// </summary>
+    public static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(30);
 
     private volatile WhyLagSettings _settings;
     private readonly List<IMetricSource> _metricSources;
@@ -36,6 +41,8 @@ public sealed class Recorder : IDisposable
     private long _tickCounter;
     private SpikeSignal? _pendingAuto;
     private DateTimeOffset _lastAutoCapture = DateTimeOffset.MinValue;
+    /// <summary>The last stored automatic incident per cause and program.</summary>
+    private readonly Dictionary<string, (string Id, DateTimeOffset At)> _storedAuto = new(StringComparer.OrdinalIgnoreCase);
 
     public Recorder(WhyLagSettings settings, IEnumerable<IMetricSource> metricSources, IEnumerable<IEventSource> eventSources,
         MachineInfo machine, IncidentStore? store = null)
@@ -51,6 +58,8 @@ public sealed class Recorder : IDisposable
     }
 
     public event Action<Incident>? IncidentCaptured;
+    /// <summary>The same problem came back and was counted at this stored incident (see <see cref="RepeatWindow"/>).</summary>
+    public event Action<Incident>? IncidentRepeated;
     /// <summary>Errors the recorder survived, for the log.</summary>
     public event Action<Exception>? Failed;
     public event Action<Tick>? TickRecorded;
@@ -165,8 +174,16 @@ public sealed class Recorder : IDisposable
             try
             {
                 source.Collect(tick);
-                if (failures > 0) SetStatus(source.Name, SourceState.Running, null);
                 _failures[source] = 0;
+                // A source can start or stop missing something while recording (a tool it reads from was closed).
+                var warnings = source.Warnings;
+                var message = warnings.Count == 0 ? null : string.Join(" ", warnings);
+                var state = message is null ? SourceState.Running : SourceState.Degraded;
+                lock (_statusLock)
+                {
+                    if (_status.TryGetValue(source.Name, out var shown) && shown.State == state && shown.Message == message) continue;
+                }
+                SetStatus(source.Name, state, message);
             }
             catch (Exception ex)
             {
@@ -221,7 +238,15 @@ public sealed class Recorder : IDisposable
             var events = _events.Snapshot().Where(e => e.Timestamp >= from).ToList();
 
             var longTerm = _longTerm.Last(TimeSpan.FromHours(6));
-            var ctx = new IncidentContext(ticks, events, triggeredAt, trigger) { LongTerm = longTerm };
+            var ctx = new IncidentContext(ticks, events, triggeredAt, trigger)
+            {
+                LongTerm = longTerm,
+                RecurringEvents = IncidentContext.FindRecurring(_events.Snapshot(), triggeredAt - TimeSpan.FromMinutes(1)),
+            };
+            var findings = RuleEngine.Evaluate(ctx, onError: ex => Failed?.Invoke(ex));
+            var repeatKey = trigger == TriggerKind.Automatic ? RepeatKey(findings, ticks, triggeredAt) : null;
+            if (repeatKey is not null && _store is not null && CountAsRepeat(repeatKey, triggeredAt) is { } repeated) return repeated;
+
             var local = triggeredAt.ToLocalTime();
             var kind = trigger.ToString().ToLowerInvariant();
             var id = $"{local:yyyyMMdd-HHmmss}-{kind}";
@@ -239,18 +264,40 @@ public sealed class Recorder : IDisposable
                 Ticks = ticks,
                 Events = events,
                 LongTerm = longTerm,
-                Findings = RuleEngine.Evaluate(ctx, onError: ex => Failed?.Invoke(ex)),
+                Findings = findings,
             };
 
             if (_store is not null)
             {
                 _store.Save(incident);
                 _store.Prune(_settings.KeepIncidents);
+                if (repeatKey is not null) _storedAuto[repeatKey] = (id, triggeredAt);
             }
             _sessions.NoteIncident(incident);
             IncidentCaptured?.Invoke(incident);
             return incident;
         }
+    }
+
+    /// <summary>What makes two automatic incidents the same problem: the main finding and the program in front.</summary>
+    internal static string? RepeatKey(IReadOnlyList<Finding> findings, IReadOnlyList<Tick> ticks, DateTimeOffset at)
+    {
+        if (findings.FirstOrDefault() is not { } top) return null;
+        var app = ticks.LastOrDefault(t => t.Timestamp <= at && t.ForegroundProcess is not null)?.ForegroundProcess ?? "";
+        return $"{top.RuleId}|{top.Subject}|{app}";
+    }
+
+    /// <summary>Adds the moment to the stored incident with the same cause, if there is a recent one.</summary>
+    private Incident? CountAsRepeat(string key, DateTimeOffset at)
+    {
+        foreach (var old in _storedAuto.Where(kv => at - kv.Value.At > RepeatWindow).Select(kv => kv.Key).ToList()) _storedAuto.Remove(old);
+        if (!_storedAuto.TryGetValue(key, out var stored) || at < stored.At) return null;
+        // Deleted by the user or pruned meanwhile: this one is stored as a new incident.
+        if (_store!.Load(stored.Id) is not { } incident) return null;
+        incident.Repeats.Add(at);
+        _store.Save(incident);
+        IncidentRepeated?.Invoke(incident);
+        return incident;
     }
 
     private void SetStartedStatus(string name, IReadOnlyList<string> warnings) =>

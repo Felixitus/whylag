@@ -518,6 +518,7 @@
   "warn.router": "No router with UPnP traffic counters found. Enable UPnP on the router or turn off router traffic in the settings.",
   "temp.title.cpu": "CPU temperature was {0} °C",
   "temp.title.gpu": "GPU temperature was {0} °C",
+  "temp.missing": "No temperatures: neither HWiNFO (with “Shared Memory Support” turned on) nor LibreHardwareMonitor is running. Start one of them, or turn temperatures off in Settings.",
   "temp.summary": "At this temperature the chip lowers its clock speed to protect itself (thermal throttling), which costs performance.",
   "temp.ev.cpu": "CPU at {0} °C",
   "temp.ev.gpu": "GPU at {0} °C",

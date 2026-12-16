@@ -518,6 +518,7 @@
   "warn.router": "Nessun router con contatori di traffico UPnP trovato. Attiva l'UPnP sul router o disattiva il traffico del router nelle impostazioni.",
   "temp.title.cpu": "La temperatura della CPU era di {0} °C",
   "temp.title.gpu": "La temperatura della GPU era di {0} °C",
+  "temp.missing": "Nessuna temperatura: non è in esecuzione né HWiNFO (con «Shared Memory Support» attivo) né LibreHardwareMonitor. Avviane uno oppure disattiva le temperature nelle impostazioni.",
   "temp.summary": "A questa temperatura il chip riduce la frequenza per proteggersi (thermal throttling), il che costa prestazioni.",
   "temp.ev.cpu": "CPU a {0} °C",
   "temp.ev.gpu": "GPU a {0} °C",

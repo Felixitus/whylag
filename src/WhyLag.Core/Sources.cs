@@ -7,7 +7,7 @@ public interface IMetricSource : IDisposable
     void Start();
     void Collect(Tick tick);
 
-    /// <summary>Non-fatal problems found during Start (e.g. missing counters), shown to the user.</summary>
+    /// <summary>Non-fatal problems (e.g. missing counters), shown to the user. Checked again every second.</summary>
     IReadOnlyList<string> Warnings => [];
 }
 

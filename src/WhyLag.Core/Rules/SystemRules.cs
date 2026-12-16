@@ -44,15 +44,23 @@ public sealed class DriverLatencyRule : IRule
 
     public string Id => "driver.latency";
 
+    /// <summary>Share of one core in drivers that is too much in any case, and how far above the usual share counts.</summary>
+    internal const double CoreThreshold = 25;
+    internal const double AboveUsual = 15;
+
     public Finding? Evaluate(IncidentContext ctx)
     {
         var withHelper = ctx.Focus.Where(t => t.Get(MetricKeys.DpcMaxUs).HasValue).ToList();
         if (withHelper.Count > 0) return FromHelper(ctx, withHelper);
 
-        // Without the helper: share of time one core spent in DPCs/interrupts.
-        var busy = ctx.Focus.Where(t => Math.Max(t.Get(MetricKeys.DpcTimePct) ?? 0, t.Get(MetricKeys.IsrTimePct) ?? 0) >= 25).ToList();
+        // Without the helper: share of time one core spent in DPCs/interrupts. A fast graphics card keeps its driver
+        // busy all through a game, so it only counts when it is clearly above what this PC did just before.
+        static double Load(Tick t) => Math.Max(t.Get(MetricKeys.DpcTimePct) ?? 0, t.Get(MetricKeys.IsrTimePct) ?? 0);
+        var before = ctx.Baseline.Where(t => t.Get(MetricKeys.DpcTimePct).HasValue || t.Get(MetricKeys.IsrTimePct).HasValue).Select(Load).ToList();
+        var threshold = before.Count >= 10 ? Math.Max(CoreThreshold, Stats.Median(before) + AboveUsual) : CoreThreshold;
+        var busy = ctx.Focus.Where(t => Load(t) >= threshold).ToList();
         if (busy.Count < 2) return null;
-        var worst = busy.MaxBy(t => Math.Max(t.Get(MetricKeys.DpcTimePct) ?? 0, t.Get(MetricKeys.IsrTimePct) ?? 0))!;
+        var worst = busy.MaxBy(Load)!;
         var dpc = worst.Get(MetricKeys.DpcTimePct) ?? 0;
         var isr = worst.Get(MetricKeys.IsrTimePct) ?? 0;
         return new Finding
@@ -136,7 +144,9 @@ public sealed class EventLogRule : IRule
             .Where(x => x.Events.Count > 0)
             .OrderByDescending(x => x.Pattern.Confidence)
             .ToList();
-        var unmatchedErrors = events.Where(e => e.Level <= EventLevel.Error && !Patterns.Any(p => p.Match(e))).ToList();
+        // An unknown error that a program logs every few minutes anyway says nothing about this moment.
+        var unmatchedErrors = events.Where(e => e.Level <= EventLevel.Error && !Patterns.Any(p => p.Match(e))
+                                                && !ctx.RecurringEvents.Contains((e.Provider, e.EventId))).ToList();
         if (matched.Count == 0 && unmatchedErrors.Count == 0) return null;
 
         var evidence = new List<Evidence>();

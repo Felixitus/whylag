@@ -17,6 +17,8 @@ public static class GamePrograms
         "slack", "zoom", "spotify", "vlc", "mpc-hc64", "potplayermini64", "obs64", "explorer", "code", "devenv",
         "whatsapp", "telegram", "steamwebhelper", "epicgameslauncher", "battle.net", "webwallpaper64", "wallpaper64",
         "wallpaper32", "lively", "rainmeter",
+        // Remote desktops show another PC: their frames follow the network, not this PC. Desktop apps built on a browser.
+        "mstsc", "msrdc", "anydesk", "teamviewer", "rustdesk", "claude", "chatgpt",
     };
 
     public static bool IsNonGame(string app) => NonGames.Contains(app);

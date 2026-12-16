@@ -161,6 +161,11 @@ public sealed class Incident
     public AiExplanation? Explanation { get; set; }
     /// <summary>The user's own note, e.g. what they were doing or what the real cause turned out to be.</summary>
     public string? Note { get; set; }
+    /// <summary>
+    /// Later moments with the same cause in the same program that were counted here instead of being stored again
+    /// (see <see cref="Recorder.RepeatWindow"/>).
+    /// </summary>
+    public List<DateTimeOffset> Repeats { get; set; } = new();
 
     /// <summary>Every evidence line of every finding. Not stored: it is already inside the findings.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

@@ -24,9 +24,24 @@ public sealed record IncidentListItem(string Id, string Time, string Trigger, st
     /// <summary>Shown under another entry with the same cause.</summary>
     public bool Hidden { get; init; }
 
-    public string RepeatText => $"×{Members.Count + 1}";
-    public string RepeatTip => T("ui.repeats.tip", Members.Count + 1);
-    public Visibility RepeatVisibility => Members.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Times the problem came back and was counted at this incident instead of being stored again.</summary>
+    public int Repeats { get; init; }
+
+    /// <summary>Incidents and repeats of the <see cref="Members"/>.</summary>
+    public int Others { get; init; }
+
+    /// <summary>
+    /// Main finding and program: what makes two incidents the same problem. Titles carry measured values ("a frame
+    /// took 108 ms"), so they rarely match exactly. Empty: the headline is used.
+    /// </summary>
+    public string CauseKey { get; init; } = "";
+
+    /// <summary>How often this problem happened, this incident included.</summary>
+    public int Count => 1 + Repeats + Others;
+
+    public string RepeatText => $"×{Count}";
+    public string RepeatTip => T("ui.repeats.tip", Count);
+    public Visibility RepeatVisibility => Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>What screen readers announce for the entry.</summary>
     public override string ToString() => $"{Time} · {CategoryText} · {Headline}";
@@ -117,6 +132,7 @@ public partial class MainWindow : Window
         foreach (var tile in _tiles) LiveTiles.Children.Add(tile);
 
         Host.IncidentAdded += OnIncidentAdded;
+        Host.IncidentRepeated += OnIncidentRepeated;
         Closing += (_, _) =>
         {
             if (_current is not null) NoteBox_LostFocus(this, new RoutedEventArgs()); // the box may still have the focus
@@ -125,6 +141,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             Host.IncidentAdded -= OnIncidentAdded;
+            Host.IncidentRepeated -= OnIncidentRepeated;
             _timer.Stop();
             _explainCts?.Cancel();
         };
@@ -245,7 +262,7 @@ public partial class MainWindow : Window
     private void Regroup()
     {
         var grouped = IncidentGrouping.Apply(_items.ToList(), Host.Settings.GroupRepeats);
-        if (grouped.Select(i => (i.Id, i.Hidden, i.Members.Count)).SequenceEqual(_items.Select(i => (i.Id, i.Hidden, i.Members.Count)))) return;
+        if (grouped.Select(i => (i.Id, i.Hidden, i.Count)).SequenceEqual(_items.Select(i => (i.Id, i.Hidden, i.Count)))) return;
         var selected = (IncidentList.SelectedItem as IncidentListItem)?.Id;
         _replacing = true;
         _items.Clear();
@@ -326,7 +343,11 @@ public partial class MainWindow : Window
         var flags = (i.Explanation is null ? "" : " · AI") + (string.IsNullOrWhiteSpace(i.Note) ? "" : " · ✎");
         return new IncidentListItem(i.Id, local.ToString("HH:mm:ss", Culture), trigger, top?.Title ?? T("report.none.title"), top?.Category,
             top is null ? T("ui.result") : Palette.Label(top.Category), app, (app.Length > 0 ? $"{app} · {trigger}" : trigger) + flags,
-            local.DateTime, i.Trigger == TriggerKind.Automatic, DayLabel(local.DateTime), pinned);
+            local.DateTime, i.Trigger == TriggerKind.Automatic, DayLabel(local.DateTime), pinned)
+        {
+            Repeats = i.Repeats.Count,
+            CauseKey = top is null ? "" : $"{top.RuleId}|{top.Subject}|{app}",
+        };
     }
 
     private static string DayLabel(DateTime local) =>
@@ -355,6 +376,18 @@ public partial class MainWindow : Window
         UpdateCount();
         // An automatic incident must not pull the user away from what they are looking at.
         if (incident.Trigger != TriggerKind.Automatic) Select(item.Id);
+    }
+
+    /// <summary>The same problem came back and was counted at a stored incident.</summary>
+    private void OnIncidentRepeated(Incident incident)
+    {
+        var index = _items.ToList().FindIndex(i => i.Id == incident.Id);
+        if (index < 0) return;
+        _replacing = (IncidentList.SelectedItem as IncidentListItem)?.Id == incident.Id;
+        _items[index] = ToItem(incident, _items[index].Pinned);
+        if (_replacing) IncidentList.SelectedItem = _items[index];
+        _replacing = false;
+        UpdateCount();
     }
 
     private void IncidentList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -613,7 +646,7 @@ public partial class MainWindow : Window
         ReportSubtitle.Text = ReportBuilder.TriggerText(incident)
                               + (fg is null ? "" : " · " + T("ui.infront", fg))
                               + " · " + T("ui.recorded", incident.Ticks.Count, incident.Findings.Count)
-                              + (_items.FirstOrDefault(i => i.Id == incident.Id) is { Members.Count: > 0 } group ? " · " + T("ui.repeats.tip", group.Members.Count + 1) : "");
+                              + (_items.FirstOrDefault(i => i.Id == incident.Id) is { Count: > 1 } group ? " · " + T("ui.repeats.tip", group.Count) : "");
 
         Kpis.ItemsSource = BuildKpis(incident);
         Chart.Incident = incident;

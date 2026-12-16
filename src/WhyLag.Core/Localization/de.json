@@ -518,6 +518,7 @@
   "warn.router": "Kein Router mit UPnP-Verkehrszählern gefunden. Aktiviere UPnP am Router oder schalte den Router-Verkehr in den Einstellungen ab.",
   "temp.title.cpu": "CPU-Temperatur lag bei {0} °C",
   "temp.title.gpu": "GPU-Temperatur lag bei {0} °C",
+  "temp.missing": "Keine Temperaturen: Weder HWiNFO (mit eingeschaltetem „Shared Memory Support“) noch LibreHardwareMonitor läuft. Eines davon starten oder Temperaturen in den Einstellungen ausschalten.",
   "temp.summary": "Bei dieser Temperatur senkt der Chip seinen Takt, um sich zu schützen (Thermal Throttling), was Leistung kostet.",
   "temp.ev.cpu": "CPU bei {0} °C",
   "temp.ev.gpu": "GPU bei {0} °C",

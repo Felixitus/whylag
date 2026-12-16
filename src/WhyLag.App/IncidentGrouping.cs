@@ -15,12 +15,13 @@ internal static class IncidentGrouping
         public int Head { get; } = head;
         public DateTime Previous { get; set; } = previous;
         public List<string> Members { get; } = [];
+        public int Others { get; set; }
     }
 
     /// <param name="items">Newest first.</param>
     public static List<IncidentListItem> Apply(IReadOnlyList<IncidentListItem> items, bool enabled)
     {
-        var result = items.Select(i => i with { Hidden = false, Members = [] }).ToList();
+        var result = items.Select(i => i with { Hidden = false, Members = [], Others = 0 }).ToList();
         if (!enabled) return result;
 
         var groups = new List<Group>();
@@ -29,21 +30,23 @@ internal static class IncidentGrouping
         {
             var item = result[n];
             if (!item.Automatic || item.Pinned || item.Category is null) continue;
-            if (latest.TryGetValue(item.Headline, out var group)
+            var key = item.CauseKey.Length > 0 ? item.CauseKey : item.Headline;
+            if (latest.TryGetValue(key, out var group)
                 && result[group.Head].Local.Date == item.Local.Date && group.Previous - item.Local <= Gap)
             {
                 result[n] = item with { Hidden = true };
                 group.Members.Add(item.Id);
+                group.Others += 1 + item.Repeats;
                 group.Previous = item.Local;
             }
             else
             {
-                latest[item.Headline] = new Group(n, item.Local);
-                groups.Add(latest[item.Headline]);
+                latest[key] = new Group(n, item.Local);
+                groups.Add(latest[key]);
             }
         }
         foreach (var group in groups.Where(g => g.Members.Count > 0))
-            result[group.Head] = result[group.Head] with { Members = group.Members };
+            result[group.Head] = result[group.Head] with { Members = group.Members, Others = group.Others };
         return result;
     }
 }

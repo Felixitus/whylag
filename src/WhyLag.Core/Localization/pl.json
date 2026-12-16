@@ -518,6 +518,7 @@
   "warn.router": "Nie znaleziono routera z licznikami ruchu UPnP. Włącz UPnP w routerze lub wyłącz ruch routera w ustawieniach.",
   "temp.title.cpu": "Temperatura procesora wynosiła {0} °C",
   "temp.title.gpu": "Temperatura karty graficznej wynosiła {0} °C",
+  "temp.missing": "Brak temperatur: nie działa ani HWiNFO (z włączonym „Shared Memory Support”), ani LibreHardwareMonitor. Uruchom jeden z nich albo wyłącz temperatury w ustawieniach.",
   "temp.summary": "W tej temperaturze układ obniża taktowanie, aby się chronić (thermal throttling), co kosztuje wydajność.",
   "temp.ev.cpu": "Procesor: {0} °C",
   "temp.ev.gpu": "Karta graficzna: {0} °C",
